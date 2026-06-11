@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PERE 术语抽卡 · Private Equity Real Estate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Noto+Serif+SC:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --felt:#1d4a38;          /* 牌桌深绿 */
+    --felt-dark:#143527;
+    --ivory:#f6f1e3;         /* 卡牌象牙白 */
+    --ivory-shade:#e9e1cc;
+    --ink:#22302a;           /* 墨色 */
+    --brass:#c9a04e;         /* 黄铜 */
+    --brass-dim:#9a7a3a;
+    --card-w:min(420px, 86vw);
+    --card-h:min(560px, 62vh);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    font-family:'Noto Serif SC', serif;
+    background:
+      radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.06), transparent 60%),
+      radial-gradient(ellipse at 50% 110%, rgba(0,0,0,.45), transparent 70%),
+      var(--felt);
+    color:var(--ivory);
+    display:flex;flex-direction:column;align-items:center;
+    min-height:100dvh;overflow-x:hidden;
+  }
+
+  header{
+    text-align:center;padding:28px 20px 8px;
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;letter-spacing:.35em;text-transform:uppercase;
+    color:var(--brass);margin-bottom:8px;
+  }
+  h1{
+    font-family:'Cormorant Garamond', 'Noto Serif SC', serif;
+    font-weight:600;font-size:clamp(26px,4.5vw,40px);
+    letter-spacing:.02em;color:var(--ivory);
+  }
+  h1 .zh{font-family:'Noto Serif SC',serif;font-weight:400;font-size:.55em;display:block;opacity:.75;margin-top:4px;letter-spacing:.3em}
+
+  .counter{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;
+    color:rgba(246,241,227,.65);margin-top:10px;letter-spacing:.1em;
+  }
+  .counter b{color:var(--brass);font-weight:500}
+
+  /* ---------- 牌桌区域 ---------- */
+  .table{
+    position:relative;flex:1;width:100%;
+    display:flex;align-items:center;justify-content:center;
+    padding:24px 16px;min-height:calc(var(--card-h) + 60px);
+  }
+
+  /* 桌上剩余的牌堆 */
+  .deck{
+    position:absolute;width:var(--card-w);height:var(--card-h);
+    pointer-events:none;
+  }
+  .deck .back{
+    position:absolute;inset:0;border-radius:14px;
+    background:
+      repeating-linear-gradient(45deg, rgba(201,160,78,.12) 0 2px, transparent 2px 12px),
+      linear-gradient(160deg,#27584a,#173c2f);
+    border:1px solid rgba(201,160,78,.55);
+    box-shadow:0 10px 30px rgba(0,0,0,.45);
+  }
+  .deck .back::after{
+    content:'PERE';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:'Cormorant Garamond',serif;font-size:28px;letter-spacing:.5em;
+    color:rgba(201,160,78,.5);padding-left:.5em;
+  }
+  .deck .back:nth-child(1){transform:translate(-7px,9px) rotate(-3deg)}
+  .deck .back:nth-child(2){transform:translate(5px,5px) rotate(2deg)}
+  .deck .back:nth-child(3){transform:translate(-2px,2px) rotate(-.6deg)}
+
+  /* 洗牌动画:三张牌背左右散开再合拢 */
+  @keyframes riffleL{
+    0%{transform:translate(-7px,9px) rotate(-3deg)}
+    30%{transform:translate(-150px,-12px) rotate(-16deg)}
+    60%{transform:translate(60px,16px) rotate(8deg)}
+    100%{transform:translate(-7px,9px) rotate(-3deg)}
+  }
+  @keyframes riffleR{
+    0%{transform:translate(5px,5px) rotate(2deg)}
+    30%{transform:translate(150px,-20px) rotate(15deg)}
+    60%{transform:translate(-70px,10px) rotate(-9deg)}
+    100%{transform:translate(5px,5px) rotate(2deg)}
+  }
+  @keyframes riffleM{
+    0%{transform:translate(-2px,2px) rotate(-.6deg)}
+    35%{transform:translate(0,-90px) rotate(1deg)}
+    70%{transform:translate(10px,24px) rotate(4deg)}
+    100%{transform:translate(-2px,2px) rotate(-.6deg)}
+  }
+  .deck.shuffling .back:nth-child(1){animation:riffleL .9s cubic-bezier(.5,.1,.3,1)}
+  .deck.shuffling .back:nth-child(2){animation:riffleR .9s cubic-bezier(.5,.1,.3,1)}
+  .deck.shuffling .back:nth-child(3){animation:riffleM .9s cubic-bezier(.5,.1,.3,1)}
+
+  /* ---------- 抽出的卡牌(可翻转) ---------- */
+  .card-stage{
+    width:var(--card-w);height:var(--card-h);
+    perspective:1600px;position:relative;z-index:2;
+  }
+  .card{
+    position:absolute;inset:0;cursor:pointer;border-radius:14px;
+    transform-style:preserve-3d;
+    transition:transform .65s cubic-bezier(.4,.1,.2,1);
+    outline:none;
+  }
+  .card:focus-visible{box-shadow:0 0 0 3px var(--brass)}
+  .card.flipped{transform:rotateY(180deg)}
+  .card.hidden{display:none}
+
+  /* 抽牌入场:从牌堆滑出 */
+  @keyframes deal{
+    0%{transform:translateY(6px) rotate(-1deg) scale(.97);opacity:0}
+    100%{transform:translateY(0) rotate(0) scale(1);opacity:1}
+  }
+  .card.dealt{animation:deal .45s cubic-bezier(.2,.7,.3,1)}
+
+  .face{
+    position:absolute;inset:0;border-radius:14px;
+    backface-visibility:hidden;-webkit-backface-visibility:hidden;
+    background:linear-gradient(170deg, var(--ivory), var(--ivory-shade));
+    border:1px solid rgba(154,122,58,.6);
+    box-shadow:0 18px 50px rgba(0,0,0,.5), inset 0 0 0 6px rgba(255,255,255,.35);
+    color:var(--ink);
+    display:flex;flex-direction:column;
+    padding:30px 30px 24px;
+  }
+  .face::before{
+    content:'';position:absolute;inset:12px;border:1px solid rgba(154,122,58,.4);
+    border-radius:8px;pointer-events:none;
+  }
+  .face.back-face{transform:rotateY(180deg)}
+
+  .face .tag{
+    font-family:'IBM Plex Mono',monospace;font-size:10px;
+    letter-spacing:.3em;text-transform:uppercase;color:var(--brass-dim);
+    display:flex;justify-content:space-between;
+  }
+  .face .body{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;gap:14px;padding:10px 4px;
+  }
+  .term{
+    font-family:'Cormorant Garamond',serif;font-weight:700;
+    font-size:clamp(28px,5vw,42px);line-height:1.12;color:var(--ink);
+  }
+  .term-zh{font-size:17px;color:#5a6a60;letter-spacing:.15em}
+  .question{
+    font-size:14px;color:#7c8a80;margin-top:6px;
+  }
+  .hint{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--brass-dim);
+    text-align:center;letter-spacing:.15em;
+  }
+  .answer-title{
+    font-family:'Cormorant Garamond',serif;font-weight:700;font-size:24px;color:var(--ink);
+  }
+  .answer{
+    font-size:15px;line-height:1.85;color:#39463f;text-align:left;
+    max-height:100%;overflow-y:auto;
+  }
+  .answer b{color:var(--brass-dim)}
+  .back-face .body{justify-content:flex-start;padding-top:16px;overflow:hidden}
+
+  /* 牌抽完的空状态 */
+  .empty{
+    position:absolute;inset:0;display:none;flex-direction:column;
+    align-items:center;justify-content:center;gap:14px;text-align:center;
+    color:rgba(246,241,227,.85);z-index:2;
+  }
+  .empty.show{display:flex}
+  .empty .big{font-family:'Cormorant Garamond',serif;font-size:34px;font-weight:600}
+
+  /* ---------- 控制区 ---------- */
+  .controls{
+    display:flex;gap:14px;padding:10px 20px 34px;flex-wrap:wrap;justify-content:center;
+  }
+  button{
+    font-family:'Noto Serif SC',serif;font-size:15px;letter-spacing:.2em;
+    padding:13px 30px;border-radius:999px;cursor:pointer;
+    transition:transform .15s ease, box-shadow .15s ease, opacity .2s;
+  }
+  button:focus-visible{outline:2px solid var(--ivory);outline-offset:3px}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .btn-primary{
+    background:linear-gradient(170deg,#d8b369,var(--brass));
+    border:1px solid #e7c884;color:#2d2410;font-weight:600;
+    box-shadow:0 6px 18px rgba(0,0,0,.35);
+  }
+  .btn-primary:hover:not(:disabled){box-shadow:0 8px 24px rgba(201,160,78,.4)}
+  .btn-ghost{
+    background:transparent;border:1px solid rgba(246,241,227,.45);color:var(--ivory);
+  }
+  .btn-ghost:hover:not(:disabled){border-color:var(--brass);color:var(--brass)}
+
+  .kbd-tip{
+    font-family:'IBM Plex Mono',monospace;font-size:10.5px;
+    color:rgba(246,241,227,.4);text-align:center;padding-bottom:18px;letter-spacing:.08em;
+  }
+
+  @media (max-width:520px){
+    :root{--card-h:min(540px,58vh)}
+    .answer{font-size:14px;line-height:1.75}
+    .kbd-tip{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .deck.shuffling .back{animation:none}
+    .card{transition:none}
+    .card.dealt{animation:none}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Private Equity Real Estate</div>
+  <h1>地产私募股权 · 术语抽卡
+    <span class="zh">SHUFFLE · DRAW · FLIP</span>
+  </h1>
+  <div class="counter" id="counter">点击「洗牌开局」开始测验</div>
+</header>
+
+<div class="table">
+  <div class="deck" id="deck" aria-hidden="true">
+    <div class="back"></div>
+    <div class="back"></div>
+    <div class="back"></div>
+  </div>
+
+  <div class="card-stage">
+    <div class="card hidden" id="card" role="button" tabindex="0"
+         aria-label="点击翻转卡牌查看答案">
+      <div class="face front-face">
+        <div class="tag"><span>TERM</span><span id="cardNo">—</span></div>
+        <div class="body">
+          <div class="term" id="termEn"></div>
+          <div class="term-zh" id="termZh"></div>
+          <div class="question">请解释这个概念的含义与用途</div>
+        </div>
+        <div class="hint">点击卡片 · 翻转查看答案</div>
+      </div>
+      <div class="face back-face">
+        <div class="tag"><span>ANSWER</span><span id="cardNo2">—</span></div>
+        <div class="body">
+          <div class="answer-title" id="answerTitle"></div>
+          <div class="answer" id="answerBody"></div>
+        </div>
+        <div class="hint">点击卡片 · 翻回正面</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="empty" id="empty">
+    <div class="big">本轮卡牌已全部抽完</div>
+    <div>重新洗牌,再来一轮?</div>
+  </div>
+</div>
+
+<div class="controls">
+  <button class="btn-primary" id="btnShuffle">洗牌开局</button>
+  <button class="btn-ghost" id="btnDraw" disabled>抽下一张</button>
+</div>
+<div class="kbd-tip">空格 = 翻牌 &nbsp;·&nbsp; → = 抽下一张 &nbsp;·&nbsp; S = 重新洗牌</div>
+
+<script>
+const TERMS = [
+  {en:"Cap Rate", zh:"资本化率", a:"<b>Capitalization Rate = NOI ÷ 物业价值</b>。衡量不考虑杠杆时物业的无杠杆收益率,也是估值工具(价值 = NOI ÷ Cap Rate)。Cap Rate 越低,意味着市场愿意为同样的净收入支付更高价格,通常对应更核心、风险更低的资产。"},
+  {en:"NOI", zh:"净营业收入", a:"<b>Net Operating Income</b> = 有效总收入(租金等)− 营业费用,<b>不扣除</b>债务利息、所得税、折旧和资本性支出。它是地产估值与 Cap Rate 计算的基础指标,反映物业本身的经营能力。"},
+  {en:"IRR", zh:"内部收益率", a:"<b>Internal Rate of Return</b>:使所有现金流(投入与回收)净现值为零的折现率,反映考虑了<b>时间价值</b>的年化复合收益。PERE 基金常以净 IRR 作为核心业绩指标;IRR 对回款时点敏感,早回款会显著推高 IRR。"},
+  {en:"Equity Multiple", zh:"股权回报倍数", a:"<b>总回收现金 ÷ 总投入股本</b>(如投 100 收回 180,即 1.8x)。与 IRR 互补:倍数衡量「赚了多少倍」,不考虑时间;IRR 衡量「赚得多快」。短期高 IRR 项目的倍数可能并不高。"},
+  {en:"LTV", zh:"贷款价值比", a:"<b>Loan-to-Value = 贷款金额 ÷ 物业价值</b>,是最常用的杠杆水平指标。LTV 越高,股权收益被放大但风险也更大;贷款机构通常对不同风险等级资产设定 LTV 上限(如核心资产 55–65%)。"},
+  {en:"DSCR", zh:"偿债覆盖率", a:"<b>Debt Service Coverage Ratio = NOI ÷ 当期还本付息额</b>。衡量经营现金流偿还债务的安全垫,贷款人通常要求 ≥1.20–1.25x。DSCR 低于 1 意味着经营收入不足以覆盖债务支出。"},
+  {en:"Waterfall", zh:"收益分配瀑布", a:"私募基金/项目层面<b>分配现金流的优先顺序结构</b>。典型顺序:① 返还 LP 本金 → ② 支付优先回报(Pref)→ ③ GP 追补(Catch-up)→ ④ 剩余按比例分成(如 80/20)。瀑布决定了 GP 与 LP 之间的利益分配与激励。"},
+  {en:"Promote / Carried Interest", zh:"超额收益分成", a:"GP(管理人/操盘方)在投资回报超过约定门槛后获得的<b>超比例利润分成</b>,典型为超额部分的 20%。Promote 是 GP 的核心激励:出资很少,却能分享超额收益的大头,因此称「用业绩换来的权益」。"},
+  {en:"Preferred Return (Pref)", zh:"优先回报", a:"在 GP 分取 Promote 之前,LP 有权先获得的<b>最低年化回报门槛</b>,PERE 中常见 8% 左右。Pref 通常按复利累计;只有越过这条线,GP 才能开始分享超额收益。"},
+  {en:"GP vs. LP", zh:"普通合伙人与有限合伙人", a:"<b>GP(General Partner)</b>:基金管理人,负责募投管退,承担无限责任,收取管理费与 Promote。<b>LP(Limited Partner)</b>:出资人(养老金、保险、主权基金等),承担有限责任,出绝大部分资本,不参与日常管理。"},
+  {en:"Core", zh:"核心型策略", a:"风险收益光谱中<b>最低风险</b>的策略:位于一线城市核心地段、租约稳定、出租率高的成熟物业,低杠杆(LTV 通常 <40–50%),回报主要来自稳定现金流,目标净 IRR 大致 6–9%。类似地产中的「投资级债券」。"},
+  {en:"Value-Add", zh:"增值型策略", a:"中高风险策略:收购存在<b>可修复问题</b>的物业(空置偏高、租金低于市场、需要翻新或重新定位),通过改造、换租户、提升运营创造价值,中等杠杆(LTV 约 50–70%),目标净 IRR 大致 11–15%,回报更多来自资本增值。"},
+  {en:"Opportunistic", zh:"机会型策略", a:"<b>最高风险</b>策略:开发项目、烂尾重整、困境债务、市场错配等,高杠杆(LTV 可 >70%),持有期内现金流很少甚至为负,回报几乎全部依赖退出增值,目标净 IRR 通常 >15–18%。"},
+  {en:"Cash-on-Cash Return", zh:"现金回报率", a:"<b>当期税前现金分配 ÷ 投入股本</b>,衡量股权投资的当期现金收益(如投 100 万,当年分红 7 万 = 7%)。它只看当期现金流,不包含增值,常用于评估持有期「票息」水平。"},
+  {en:"Capital Call", zh:"资本催缴", a:"GP 根据投资进度向 LP <b>分批要求实缴</b>已承诺资本的通知。LP 签约时只是「承诺出资(Commitment)」,资金在 Capital Call 时才真正划付;LP 违约不缴会面临稀释、罚没等严厉后果。"},
+  {en:"Hurdle Rate", zh:"门槛收益率", a:"瀑布结构中触发下一层分配(尤其是 GP 分成)所需达到的<b>回报门槛</b>,常以 IRR 表示。多层瀑布可设多个 hurdle(如 8%、12%、15%),回报越高,GP 分成比例逐级提高,以强化激励。"},
+  {en:"Catch-up", zh:"追补条款", a:"LP 拿满优先回报后,让 GP <b>快速补足</b>到约定分成比例的机制。典型 100% catch-up:Pref 之后的现金先全部给 GP,直到 GP 拿到累计利润的 20%,之后再按 80/20 分。"},
+  {en:"Clawback", zh:"回拨条款", a:"基金清算时,若 GP 累计取得的 Promote <b>超过</b>按整体业绩应得的份额(常因早期项目赚钱、后期项目亏损),GP 必须<b>退还多拿的部分</b>给 LP。是保护 LP 的重要条款。"},
+  {en:"J-Curve", zh:"J 曲线效应", a:"私募基金净回报随时间呈 <b>J 形</b>:前几年因管理费、交易费用先行发生而投资尚未增值,净 IRR 为负;随着项目成熟、退出实现,回报曲线转正并上扬。这解释了为何评价 PE 基金不能只看前期业绩。"},
+  {en:"Dry Powder", zh:"待投资本", a:"基金<b>已募集但尚未投出</b>的承诺资本。行业 dry powder 总量高,意味着大量资金追逐资产,往往推高资产价格、压低 Cap Rate,也反映 GP 面临的投资压力。"},
+  {en:"Exit Cap Rate", zh:"退出资本化率", a:"对持有期末出售价格进行假设时使用的 Cap Rate(<b>退出价值 = 退出年 NOI ÷ Exit Cap</b>)。它是 pro forma 中最敏感的假设之一;保守做法通常假设退出 Cap 比进入 Cap 高(扩张)以反映建筑老化与不确定性。"},
+  {en:"Pro Forma", zh:"预测财务模型", a:"对物业未来收入、费用、资本开支、融资与退出的<b>预测模型</b>,用于估算 IRR、倍数等回报指标。投资决策的核心依据,但「垃圾进、垃圾出」——租金增长率、空置率、退出 Cap 等假设决定结论质量。"},
+  {en:"Mezzanine Debt", zh:"夹层债务", a:"位于<b>高级抵押贷款与普通股权之间</b>的融资层:收益高于银行贷款、低于股权,通常以股权质押(而非物业抵押)作担保,违约时可接管借款人股权。用于提高总杠杆、填补资本结构缺口。"},
+  {en:"Stabilization", zh:"稳定运营状态", a:"物业达到<b>正常出租率与市场租金水平</b>(如出租率 ≥90–93%)的状态。开发或增值项目的关键里程碑:稳定后物业可按更低的 Cap Rate 估值,也才能做长期低成本融资(永久贷款)。"},
+  {en:"Refinancing", zh:"再融资", a:"以新贷款替换旧贷款。增值/开发项目常见路径:用<b>建设贷/过桥贷</b>完成改造,稳定后再融资为低息永久贷款,并可借机<b>抽回部分股本</b>(cash-out refi),在不出售物业的情况下提前返还投资人资金、提升 IRR。"},
+  {en:"Hold Period", zh:"持有期", a:"从收购到退出的时间跨度。核心型基金可长期持有(开放式基金甚至无限期),增值/机会型通常 3–7 年。持有期影响 IRR 与倍数的权衡,也决定了商业计划(翻新、换租、稳定)的执行节奏。"},
+  {en:"Sponsor", zh:"项目发起人 / 操盘方", a:"发起并主导一笔地产投资的主体(常与 GP 同义):负责找项目、做尽调、安排融资、执行商业计划与退出。LP 投资本质上是「投人」——Sponsor 的过往业绩(track record)是尽调核心。"},
+  {en:"Co-investment", zh:"跟投", a:"LP 在基金份额之外,<b>直接投资于基金的某个单一项目</b>,通常享受<b>低费或免费</b>(no fee / no carry)待遇。对 LP:摊薄整体费率、加大优质项目敞口;对 GP:补充单项目资本、维护重要 LP 关系。"},
+  {en:"Recourse vs. Non-recourse", zh:"追索权与无追索权贷款", a:"<b>Non-recourse</b>:贷款人只能处置抵押物业,不能追索借款人其他资产(美国商业地产主流),但通常附带「坏小子条款(bad-boy carve-outs)」——欺诈、挪用等行为会触发个人责任。<b>Recourse</b>:贷款人可追索担保人个人/母公司资产。"},
+  {en:"Yield on Cost", zh:"成本收益率", a:"<b>稳定后 NOI ÷ 总投资成本</b>(地价+建安+改造等)。开发与增值项目的核心指标:Yield on Cost 与市场 Cap Rate 之间的差(development spread,常要求 ≥150–200bps)就是「创造价值」的来源。"},
+  {en:"NAV", zh:"资产净值", a:"<b>Net Asset Value = 资产公允价值 − 负债</b>,即基金权益的估值。开放式核心基金按 NAV 申购赎回;NAV 依赖第三方评估,存在<b>平滑与滞后</b>,公开市场大跌时私募 NAV 往往反应较慢。"},
+  {en:"Core-Plus", zh:"核心增益型策略", a:"介于 Core 与 Value-Add 之间:资产质量接近核心,但存在<b>轻度提升空间</b>(小幅翻新、少量租约到期可调租),杠杆略高于核心(LTV 约 45–60%),目标净 IRR 大致 8–11%,回报兼顾现金流与温和增值。"},
+  {en:"Gross IRR vs. Net IRR", zh:"毛收益率与净收益率", a:"<b>Gross IRR</b>:项目层面的回报,未扣基金费用。<b>Net IRR</b>:扣除管理费、Promote 及基金开支后 <b>LP 实际到手</b>的回报。两者差距常达 300–600bps;评价 GP 业绩、比较基金应一律看 Net。"},
+  {en:"Management Fee", zh:"管理费", a:"LP 支付给 GP 的<b>固定费用</b>,PERE 中常见每年 1–1.5%,投资期按承诺资本计、之后按已投资本计。覆盖团队运营成本,与业绩无关——这正是 LP 关注费基与费率谈判的原因。"},
+  {en:"Acquisition Fee", zh:"收购费", a:"GP 在<b>完成一笔收购时</b>按交易额收取的一次性费用(常见 0.5–1%)。属于交易型费用,LP 谈判时常要求降低或全额抵减管理费,以避免 GP 为收费而盲目做交易的激励扭曲。"},
+  {en:"Open-end vs. Closed-end Fund", zh:"开放式与封闭式基金", a:"<b>封闭式</b>:固定期限(常 8–10 年+延期),募完即关闭,到期清算退出,适合增值/机会策略。<b>开放式</b>:无固定期限,投资者按 <b>NAV 定期申购/赎回</b>,适合核心策略;市场动荡时可能出现赎回排队(redemption queue)。"},
+  {en:"Vintage Year", zh:"基金年份", a:"基金<b>开始投资(首次出资)的年份</b>。同一 vintage 的基金面对相同的市场周期,因此业绩比较必须「同年份对同年份」——2019 vintage 与 2009 vintage 的 IRR 直接对比没有意义。"},
+  {en:"Track Record", zh:"历史业绩", a:"GP 过往基金/项目的<b>已实现与未实现回报记录</b>(Net IRR、倍数、亏损率等)。LP 尽调的核心:验证业绩归属(团队是否还在)、剔除幸存者偏差、区分市场 beta 与管理人 alpha。"},
+  {en:"Due Diligence", zh:"尽职调查", a:"交易签约前对标的的系统性核查:<b>财务</b>(租约、账目核验)、<b>实物</b>(工程检测、环评)、<b>法律</b>(产权、诉讼、合规)、<b>市场</b>(租金与供需)。LP 投基金时同样对 GP 做团队、流程、业绩尽调。"},
+  {en:"LOI", zh:"意向书", a:"<b>Letter of Intent</b>:买卖双方就价格、定金、尽调期、排他期等核心条款达成的<b>不具完全约束力</b>的框架文件,签署后进入尽调与正式合同(PSA)谈判阶段。"},
+  {en:"PSA", zh:"买卖协议", a:"<b>Purchase and Sale Agreement</b>:具法律约束力的正式购房合同,约定价格、定金安排、陈述与保证、交割条件与违约救济。尽调期满后定金通常转为「硬定金(hard deposit)」,买方退出将被罚没。"},
+  {en:"Underwriting", zh:"投资测算 / 核保", a:"对一笔交易进行<b>系统化的现金流预测与风险评估</b>:租金与空置假设、费用、CapEx、融资条款、退出假设,得出 IRR/倍数并与目标收益对照。「保守 underwriting」是行业最常被强调(也最常被违背)的纪律。"},
+  {en:"Sensitivity Analysis", zh:"敏感性分析", a:"改变关键假设(退出 Cap、租金增长、利率、工期)观察回报变化的测试,常以<b>双变量矩阵</b>呈现(如退出 Cap × 租金增长对 IRR 的影响)。用于识别回报对哪个假设最脆弱、判断下行保护。"},
+  {en:"Going-in Cap Rate", zh:"进入资本化率", a:"收购时点的 Cap Rate = <b>第一年 NOI ÷ 收购价</b>。与 Exit Cap 配对使用:进入与退出 Cap 之差(压缩或扩张)是 IRR 的重要驱动;只靠 Cap 压缩赚钱被视为投机于市场而非创造价值。"},
+  {en:"Cap Rate Compression / Expansion", zh:"资本化率压缩 / 扩张", a:"<b>压缩</b>:市场 Cap Rate 下降 → 同样 NOI 对应更高估值(利率下行、资金涌入时);<b>扩张</b>:Cap 上升 → 估值下跌(加息、风险偏好收缩时)。2022 年后的利率上行就引发了广泛的 Cap 扩张与估值回调。"},
+  {en:"Debt Yield", zh:"债务收益率", a:"<b>NOI ÷ 贷款金额</b>,贷款人视角的「安全垫」指标(常要求 ≥8–10%),不受利率与摊还方式影响,因此比 DSCR 更不易被低息环境「美化」。Debt Yield 越高,贷款人接管物业后越容易覆盖敞口。"},
+  {en:"Interest-Only (IO)", zh:"只付息贷款", a:"贷款期内<b>只付利息、不还本金</b>的安排(全程 IO 或前几年 IO)。提高持有期现金分配与 Cash-on-Cash,但到期本金不减,<b>再融资/退出风险</b>更大,在估值下行期尤其危险。"},
+  {en:"Amortization", zh:"摊还", a:"按计划<b>逐期偿还本金</b>(美国商业地产常见 25–30 年摊还期搭配 5–10 年到期)。摊还降低到期余额、积累股权,但减少当期现金流;与 IO 的取舍是现金分配与风险之间的权衡。"},
+  {en:"Balloon Payment", zh:"到期大额还本", a:"摊还期长于贷款期限时,<b>到期日一次性偿还的剩余本金</b>(如 30 年摊还、7 年到期)。借款人必须靠出售或再融资偿还;若届时市场收紧,就形成「到期墙(maturity wall)」风险。"},
+  {en:"Bridge Loan", zh:"过桥贷款", a:"为<b>过渡期资产</b>(收购后待翻新、待稳定)提供的短期(1–3 年)浮息贷款,利率高、灵活性强,常含未来提款额度用于改造资金。稳定后以永久贷款置换退出。"},
+  {en:"Construction Loan", zh:"建设贷款", a:"为开发项目提供的<b>分阶段提款</b>短期贷款,按工程进度放款、监理核验,利息常计入贷款(interest reserve)。风险高于成熟物业贷款,通常要求开发商提供完工担保(completion guaranty)。"},
+  {en:"Permanent Loan", zh:"永久贷款", a:"对<b>已稳定运营</b>物业发放的长期(5–10 年+)固定或浮动利率抵押贷款,利率低于过桥/建设贷。开发与增值项目的典型融资路径终点:稳定 → 再融资为 perm loan。"},
+  {en:"CMBS", zh:"商业地产抵押贷款证券", a:"<b>Commercial Mortgage-Backed Securities</b>:将大量商业地产贷款打包、分层(tranche)后发行的证券。借款人获得利率较低的非追索贷款,但条款僵硬、提前还款受限(需 defeasance),服务商沟通效率低。"},
+  {en:"Senior Debt", zh:"高级债务", a:"资本结构中<b>受偿顺位最高</b>的一层:第一顺位抵押贷款,风险最低、成本最低。违约时优先受偿,可通过止赎(foreclosure)处置物业;其规模决定了下层夹层与股权的安全垫厚度。"},
+  {en:"Preferred Equity", zh:"优先股权", a:"位于<b>夹层债与普通股权之间</b>:法律形式是股权(不计入贷款人限制的「债务」),但享有固定优先回报与优先清算顺位,通常无抵押、靠协议中的控制权与置换条款(如踢出 GP)保护。"},
+  {en:"Capital Stack", zh:"资本结构", a:"一笔交易的<b>全部资金来源按受偿顺位</b>的堆叠:高级债 → 夹层债 → 优先股权 → 普通股权。越靠下风险越高、要求回报越高;分析任何地产投资的第一步就是画清 capital stack。"},
+  {en:"Pari Passu", zh:"同等顺位", a:"拉丁语「按相同步调」:两笔资金<b>受偿顺位与权利完全平等</b>、按比例分配,无先后之分。常见于 JV 中 GP 与 LP 的出资部分、或多家贷款人共享同一顺位。"},
+  {en:"Subordination", zh:"次级 / 劣后", a:"一方同意自己的受偿权<b>排在另一方之后</b>。夹层债劣后于高级债、Promote 劣后于 Pref 都是 subordination 的体现;劣后方承担更高风险,因此要求更高回报。"},
+  {en:"Loan Covenant", zh:"贷款约束条款", a:"贷款协议中借款人必须持续满足的条件,如<b>最低 DSCR、最高 LTV、最低 Debt Yield</b>。触发违约(covenant breach)可导致现金流被锁定(cash sweep)、要求补充抵押或贷款加速到期。"},
+  {en:"Interest Rate Cap", zh:"利率上限", a:"浮息借款人购买的<b>利率衍生品</b>:基准利率(如 SOFR)超过执行价(strike)时由对手方补差,锁定最大利息成本。浮息贷款人普遍强制要求购买;加息周期中 cap 价格会暴涨,成为重要成本。"},
+  {en:"SOFR & Spread", zh:"基准利率与利差", a:"美国浮息贷款定价 = <b>SOFR(担保隔夜融资利率)+ Spread(利差)</b>,如 SOFR+275bps。Spread 反映项目与借款人风险;SOFR 取代 LIBOR 成为基准。固定利率贷款则常以国债收益率 + 利差定价。"},
+  {en:"Loan-to-Cost (LTC)", zh:"贷款成本比", a:"<b>贷款金额 ÷ 项目总成本</b>(地价+建安+软成本),开发与重度改造项目的杠杆指标(建设贷常见 LTC 55–65%)。与 LTV 的区别:LTC 以成本为分母,LTV 以(预期)价值为分母。"},
+  {en:"Gross Lease vs. Net Lease", zh:"毛租约与净租约", a:"<b>Gross Lease</b>:房东承担运营费用(税、保险、维护),租金「全包」,常见于写字楼。<b>Net Lease</b>:租户承担部分或全部运营费用,房东现金流更稳定可测,常见于零售与工业。"},
+  {en:"Triple Net (NNN)", zh:"三净租约", a:"租户承担<b>房产税、保险、维护</b>三项全部费用的净租约,房东收「纯租金」,物业近似一张以租户信用为支撑的<b>长期债券</b>。单一租户 NNN 资产的估值高度依赖租户信用与租约年限。"},
+  {en:"Effective Rent", zh:"有效租金", a:"扣除<b>免租期、装修补贴(TI)等优惠</b>后,租约期内平摊的实际租金水平。面租金(face rent)可能被优惠掩盖——市场转弱时房东常「保面租、加优惠」,因此分析必须看有效租金。"},
+  {en:"TI & Leasing Commission", zh:"装修补贴与租赁佣金", a:"签新租约的两大成本:<b>TI(Tenant Improvements)</b>:房东出资为租户定制装修(写字楼可达每平方英尺 $50–150+);<b>LC</b>:付给租赁中介的佣金。两者均为资本性支出,显著影响写字楼的真实净现金流。"},
+  {en:"Vacancy & Absorption", zh:"空置率与去化", a:"<b>空置率</b>:未出租面积占比,衡量市场或物业的供需状态。<b>净去化(net absorption)</b>:一段时间内已占用面积的净变化,正去化 + 低新增供给 → 租金上涨的先行信号。"},
+  {en:"Rent Roll", zh:"租约清单", a:"列明每个租户的<b>面积、租金、起止日期、优惠与续租选择权</b>的明细表,是收入尽调的起点。分析重点:租约到期集中度(rollover risk)、租金与市场水平的差距(mark-to-market 空间)、主力租户依赖度。"},
+  {en:"WALT / WALE", zh:"加权平均租期", a:"<b>Weighted Average Lease Term</b>:按租金或面积加权的剩余租约年限,衡量收入的「久期」。WALT 长 → 现金流稳定、近似债券;WALT 短 → 再租赁风险高,但在租金上行市场反而是调升租金的机会。"},
+  {en:"Anchor Tenant", zh:"主力租户", a:"购物中心等业态中<b>占据大面积、引流能力强</b>的核心租户(超市、百货、影院)。锚定客流并支撑小租户租金,但议价力极强、租金单价低;主力租户撤出常触发其他租户的共同租赁条款(co-tenancy clause)减租或退租。"},
+  {en:"CapEx vs. OpEx", zh:"资本性支出与运营费用", a:"<b>OpEx</b>:日常运营费用(物业管理、水电、税、保险),计入 NOI 之前扣除。<b>CapEx</b>:延长资产寿命的大额支出(屋顶、电梯、外立面、TI),在 NOI <b>之后</b>扣除——这正是 NOI 会高估真实现金流的原因。"},
+  {en:"Reserves / Escrow", zh:"储备金 / 监管账户", a:"贷款人要求按月预存的<b>专项资金</b>:税费保险储备、置换储备(replacement reserve)、TI/LC 储备等,存于监管账户按用途支取。保障物业维护与履约能力,但占用借款人现金。"},
+  {en:"Ground Lease", zh:"土地租赁", a:"<b>土地与建筑分离</b>:业主长期(50–99 年)租赁土地并持有地上建筑,租期满建筑通常归还地主。降低前期投入,但地租侵蚀现金流、租约后期价值衰减,且地上权益融资难度更高。"},
+  {en:"Entitlement & FAR", zh:"开发许可与容积率", a:"<b>Entitlement</b>:取得政府对土地用途、规模的开发批准的过程,周期长、不确定性高,但「拿到批文」本身就能创造巨大价值。<b>FAR(容积率)</b>:可建建筑面积 ÷ 土地面积,决定开发强度上限。"},
+  {en:"Highest and Best Use", zh:"最高最佳用途", a:"估值核心概念:土地价值应基于<b>法律允许、实体可行、财务可行中价值最大化</b>的用途评估,而非现状用途。例如核心区老旧停车场按可开发住宅用地估值——「价值在于可能性」。"},
+  {en:"Comps", zh:"可比交易法", a:"<b>Comparable Sales</b>:用近期同类物业成交价(每平米单价、Cap Rate)推断标的价值,按区位、楼龄、品质调整。三大估值法之一,与收益法(DCF/Cap Rate)、成本法(重置成本)互相验证。"},
+  {en:"DCF & Discount Rate", zh:"现金流折现与折现率", a:"<b>DCF</b>:将持有期各年现金流与终值(Terminal Value)按折现率折现求和的估值法,适合现金流多变的资产。<b>折现率</b>反映要求回报率(风险越高越高);终值通常 = 退出年 NOI ÷ Exit Cap。"},
+  {en:"Replacement Cost", zh:"重置成本", a:"在当地<b>新建一个同等物业的全部成本</b>(地价+建安+软成本+利润)。重要纪律:以显著低于重置成本的价格买入,意味着新增供给在该租金水平下无利可图,形成天然的供给保护。"},
+  {en:"Mark-to-Market", zh:"按市价重估", a:"两个常用语境:① 租约层面:现有租金<b>调整到当前市场租金</b>的空间(低于市价的租约到期 = 增值机会);② 估值层面:将资产账面价值调整至公允市价(利率上行期基金 NAV 的减记压力)。"},
+  {en:"DPI / TVPI / RVPI", zh:"基金回报倍数体系", a:"LP 评价基金的三个倍数:<b>DPI</b> = 已分配 ÷ 实缴(落袋的钱);<b>RVPI</b> = 剩余价值 ÷ 实缴(账面未实现);<b>TVPI</b> = DPI + RVPI(总倍数)。成熟基金看 DPI——「账面 IRR 不能花,DPI 才是真金白银」。"},
+  {en:"Investment Period & Fund Life", zh:"投资期与基金期限", a:"封闭式基金的时间结构:<b>投资期</b>(常 3–5 年)内 GP 可以 call 资本做新投资;之后进入管理与退出阶段;<b>基金期限</b>常为 8–10 年,可经 LP 同意延长 1–2 年完成退出。"},
+  {en:"Key Man Clause", zh:"关键人条款", a:"基金文件约定:若指定核心人物<b>离职或投入时间不足</b>,投资期自动暂停,LP 可投票决定恢复、更换管理人或终止投资期。保护 LP 「投的是这个团队」的前提。"},
+  {en:"GP Commitment", zh:"GP 跟投出资", a:"GP 以自有资金投入基金的份额(常为基金规模的 1–5%),即 <b>skin in the game</b>。确保 GP 与 LP 利益绑定——不仅分享上行(Promote),也承担下行亏损;LP 尽调时高度关注其真实性(是否用费用抵扣)。"},
+  {en:"Subscription Line", zh:"认缴信贷额度", a:"基金以 <b>LP 未缴承诺资本为担保</b>的短期信贷:先借款完成投资、延后 call 资本。便利资金管理,但会<b>推迟 LP 出资时点从而「美化」 Net IRR</b>,LP 比较业绩时需关注其使用程度。"},
+  {en:"Fund of Funds / SMA / Club Deal", zh:"母基金 / 专户 / 俱乐部交易", a:"LP 进入 PERE 的不同通道:<b>FoF</b>:投一篮子基金,分散但双重收费;<b>SMA(专户)</b>:单一大型 LP 定制账户,费率低、控制权强;<b>Club Deal</b>:少数几家 LP 联合直投单一项目。"},
+  {en:"JV", zh:"合资结构", a:"<b>Joint Venture</b>:资本方(LP,出资 80–95%)与操盘方(GP/Sponsor,出资 5–20% 并负责执行)就单一项目设立的合资实体,GP 赚取费用与 Promote。条款核心:控制权(major decisions)、僵局处理(buy-sell)、换将权(removal rights)。"},
+  {en:"REIT", zh:"房地产投资信托", a:"持有收租物业的<b>(通常)上市</b>公司,满足分红等要求(美国:应税收入的 90% 须分配)可免公司层面所得税。与 PERE 的对比:流动性高、价格随股市波动、杠杆较低;私募则锁定期长、估值平滑、策略更激进。"},
+  {en:"Secondaries", zh:"二手份额市场", a:"LP 在基金到期前<b>转让基金份额</b>的市场,或 GP 主导将资产装入接续基金(<b>GP-led / continuation vehicle</b>)。为 LP 提供流动性出口,买方常以 NAV 折价成交;近年 GP-led 交易增长迅猛并伴随利益冲突争议。"},
+  {en:"Disposition", zh:"资产处置 / 退出", a:"投资周期的最后一环:<b>整售、组合出售、再融资返还资本或 IPO/装入 REIT</b>。退出时点与方式直接决定 IRR;「买得好不如卖得好」——商业计划完成、市场窗口打开时果断退出是纪律。"},
+  {en:"1031 Exchange", zh:"同类资产置换(美国税法)", a:"美国税法第 1031 条:出售投资性地产后,在法定期限内(45 天识别、180 天交割)<b>置换为同类资产可递延资本利得税</b>。支撑了美国私人地产投资者「以小换大、滚动增值」的常见路径。"},
+  {en:"Sale-Leaseback", zh:"售后回租", a:"企业<b>出售自用物业并同时签长期租约回租</b>:企业释放沉淀资本、保留使用权;买方获得一份信用支撑的长期 NNN 现金流。本质是企业用地产做的一种融资替代。"},
+  {en:"Build-to-Suit", zh:"定制开发", a:"开发商<b>按特定租户需求定制建造</b>并签订长期租约(常见于物流、数据中心、总部楼)。开发风险被预租大幅降低,回报介于投机开发(spec)与买稳定资产之间;核心风险集中于单一租户信用。"},
+  {en:"Distressed & Loan-to-Own", zh:"困境投资与债转股策略", a:"<b>Distressed</b>:折价收购困境资产或不良贷款。<b>Loan-to-own</b>:以折扣买入违约贷款,通过止赎或重组<b>取得物业所有权</b>——「从债权人变成业主」,是机会型基金在下行周期的经典打法。"},
+  {en:"Basis Point (bps)", zh:"基点", a:"<b>1bp = 0.01%</b>,100bps = 1%。行业通用计量单位:利差(SOFR+250bps)、Cap Rate 变化(扩张 75bps)、费率(管理费 125bps)。用基点表述可避免「百分之零点几」的歧义。"},
+  {en:"Escalation & Percentage Rent", zh:"租金递增与抽成租金", a:"<b>Escalation</b>:租约内置的租金上调机制(固定 3%/年、CPI 挂钩或定期调至市场价),是收入增长的合同保障。<b>Percentage Rent</b>:零售租约中基础租金外按<b>营业额超额部分抽成</b>,使房东分享租户经营上行。"},
+  {en:"Asset Mgmt vs. Property Mgmt", zh:"资产管理与物业管理", a:"<b>Property Management</b>:物业日常运营(收租、维修、租户服务),按收入收取 2–4% 费用。<b>Asset Management</b>:投资人视角的价值管理(预算、租赁策略、CapEx 决策、融资与退出时机),向上对基金回报负责。"}
+];
+
+let deck = [];        // 洗好的索引顺序
+let pos = -1;         // 当前抽到第几张
+let busy = false;
+
+const $ = id => document.getElementById(id);
+const card = $('card'), deckEl = $('deck'), emptyEl = $('empty');
+const btnShuffle = $('btnShuffle'), btnDraw = $('btnDraw');
+
+function shuffleArray(a){
+  for(let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function updateCounter(){
+  if(pos < 0){ $('counter').textContent = '点击「洗牌开局」开始测验'; return; }
+  $('counter').innerHTML = `第 <b>${pos + 1}</b> / ${deck.length} 张 &nbsp;·&nbsp; 剩余 ${deck.length - pos - 1} 张`;
+}
+
+function renderCard(){
+  const t = TERMS[deck[pos]];
+  $('termEn').textContent = t.en;
+  $('termZh').textContent = t.zh;
+  $('answerTitle').textContent = `${t.en} · ${t.zh}`;
+  $('answerBody').innerHTML = t.a;
+  const no = String(pos + 1).padStart(2, '0') + ' / ' + deck.length;
+  $('cardNo').textContent = no;
+  $('cardNo2').textContent = no;
+}
+
+function doShuffle(){
+  if(busy) return;
+  busy = true;
+  card.classList.add('hidden');
+  card.classList.remove('flipped');
+  emptyEl.classList.remove('show');
+  deckEl.style.opacity = 1;
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  deckEl.classList.add('shuffling');
+  setTimeout(() => {
+    deckEl.classList.remove('shuffling');
+    deck = shuffleArray([...Array(TERMS.length).keys()]);
+    pos = -1;
+    busy = false;
+    btnDraw.disabled = false;
+    btnShuffle.textContent = '重新洗牌';
+    drawNext();
+  }, reduced ? 50 : 920);
+}
+
+function drawNext(){
+  if(busy || deck.length === 0) return;
+  if(pos >= deck.length - 1){
+    // 抽完了
+    card.classList.add('hidden');
+    emptyEl.classList.add('show');
+    btnDraw.disabled = true;
+    deckEl.style.opacity = .35;
+    return;
+  }
+  pos++;
+  renderCard();
+  updateCounter();
+  card.classList.remove('hidden', 'flipped', 'dealt');
+  void card.offsetWidth;   // 重新触发入场动画
+  card.classList.add('dealt');
+  if(pos === deck.length - 1) deckEl.style.opacity = .35;
+  card.focus({preventScroll:true});
+}
+
+function flip(){
+  if(card.classList.contains('hidden')) return;
+  card.classList.toggle('flipped');
+}
+
+btnShuffle.addEventListener('click', doShuffle);
+btnDraw.addEventListener('click', drawNext);
+card.addEventListener('click', flip);
+card.addEventListener('keydown', e => {
+  if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); flip(); }
+});
+document.addEventListener('keydown', e => {
+  if(e.target === card) return;
+  if(e.key === ' '){ e.preventDefault(); flip(); }
+  if(e.key === 'ArrowRight') drawNext();
+  if(e.key.toLowerCase() === 's') doShuffle();
+});
+</script>
+</body>
+</html>
